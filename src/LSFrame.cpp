@@ -171,7 +171,7 @@ AlphaBlendPixel ComputedWiperFrame::GetBladePixel(StripSizeType idx) const {
 
   RGBA8888 result = wiper.color;
   const RGBA8888 color_from = (on_blade_pgrs < PGRS_MIDWAY) ? wiper.l_color : wiper.r_color;
-  if ((RGB888)color_from != (RGB888)wiper.color) {
+  if (!EqualRGB(color_from, wiper.color)) {
     result.r = blend_value(color_from.r, wiper.color.r, color_pgrs);
     result.g = blend_value(color_from.g, wiper.color.g, color_pgrs);
     result.b = blend_value(color_from.b, wiper.color.b, color_pgrs);
