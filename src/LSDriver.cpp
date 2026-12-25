@@ -205,8 +205,8 @@ void IRAM_ATTR _unified_intr_handler(void* param) {
     } break;
 
     case ISRCaller::UART: {
-      uart1.int_ena.val = uart1.int_ena.val & ~UART_TXFIFO_EMPTY_INT_ENA_M;
-      uart1.int_clr.val = uart1.int_clr.val | UART_TXFIFO_EMPTY_INT_CLR_M;
+      uart1.int_ena.val &= ~UART_TXFIFO_EMPTY_INT_ENA_M;
+      uart1.int_clr.val |= UART_TXFIFO_EMPTY_INT_CLR_M;
       // Extra safety that seems to be not needed
       // soc_clear_int_mask(1 << ETS_UART_INUM);  // Clear pending interrupt
     } break;
@@ -464,20 +464,20 @@ receive_data:
   portENTER_CRITICAL();
   // Extra safety that seems to be not needed
   // uart1.int_clr.val |= UART_TXFIFO_EMPTY_INT_CLR_M;
-  uart1.int_ena.val = uart1.int_ena.val | UART_TXFIFO_EMPTY_INT_ENA_M;
+  uart1.int_ena.val |= UART_TXFIFO_EMPTY_INT_ENA_M;
   portEXIT_CRITICAL();
 }
 
 void _uart_intr_init() {
   portENTER_CRITICAL();
   // Disable and clear all UART1 interrupts
-  uart1.int_ena.val = uart1.int_ena.val & ~UART_INTR_MASK;
-  uart1.int_clr.val = uart1.int_clr.val | UART_INTR_MASK;
+  uart1.int_ena.val &= ~UART_INTR_MASK;
+  uart1.int_clr.val |= UART_INTR_MASK;
 
   // Disable and clear UART0 interrupts as well
   // Both share the same ISR and we don't want interferences
-  uart0.int_ena.val = uart0.int_ena.val & ~UART_INTR_MASK;
-  uart0.int_clr.val = uart0.int_clr.val | UART_INTR_MASK;
+  uart0.int_ena.val &= ~UART_INTR_MASK;
+  uart0.int_clr.val |= UART_INTR_MASK;
 
   // Configure and enable TX FIFO empty interrupt
   uart1.conf1.txfifo_empty_thrhd = UART_TX_FIFO_THRESHOLD;
@@ -494,8 +494,8 @@ void _uart_intr_init() {
 void _uart_intr_finit() {
   portENTER_CRITICAL();
   // Disable and clear all UART1 interrupts
-  uart1.int_ena.val = uart1.int_ena.val & ~UART_INTR_MASK;
-  uart1.int_clr.val = uart1.int_clr.val | UART_INTR_MASK;
+  uart1.int_ena.val &= ~UART_INTR_MASK;
+  uart1.int_clr.val |= UART_INTR_MASK;
 
   // Detach the UART ISR
   _xt_isr_mask(1 << ETS_UART_INUM);
