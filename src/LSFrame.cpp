@@ -96,8 +96,8 @@ ColorDotFrame::ColorDotFrame(StripSizeType strip_size, const DotState& dot, RGB8
     : Frame(strip_size), dot(dot), bgcolor(bgcolor) {
   dot_pos_ = (float)(size - 1) * dot.pos_pgrs / PGRS_FULL + 0.5;
   half_dot_size_ = ((float)dot.glow / 10 + 1) / 2;
-  start_pos_ = std::max((int32_t)std::floor(dot_pos_ - half_dot_size_), 0);
-  end_pos_ = std::min((int32_t)std::ceil(dot_pos_ + half_dot_size_), size - 1);
+  start_pos_ = std::max<int32_t>(std::floor(dot_pos_ - half_dot_size_), 0);
+  end_pos_ = std::min<int32_t>(std::ceil(dot_pos_ + half_dot_size_), size - 1);
 
   // half-dot-size ~= x*sigma
   // 2*sigma^2 = 2*(half-dot-size)^2/x^2 = (half-dot-size)^2/(x^2/2)
@@ -135,8 +135,8 @@ WiperFrame::WiperFrame(StripSizeType strip_size, const WiperState& wiper, BladeG
   //          ... | pixel -1 | pixel 0 | pixel 1 | ...
   // Blade center pos 0.0 ---^
   blade_center_ = ((size + blade_size) * wiper.pos_pgrs / PGRS_FULL) - half_blade_size_ - 0.5;
-  start_pos_ = std::max((int32_t)std::ceil(blade_center_ - half_blade_size_), 0);
-  end_pos_ = std::min((int32_t)std::floor(blade_center_ + half_blade_size_), size - 1);
+  start_pos_ = std::max<int32_t>(std::ceil(blade_center_ - half_blade_size_), 0);
+  end_pos_ = std::min<int32_t>(std::floor(blade_center_ + half_blade_size_), size - 1);
 }
 
 PixelWithStatus WiperFrame::GetPixelData() {
@@ -171,7 +171,7 @@ AlphaBlendPixel ComputedWiperFrame::GetBladePixel(StripSizeType idx) const {
 
   RGBA8888 result = wiper.color;
   const RGBA8888 color_from = (on_blade_pgrs < PGRS_MIDWAY) ? wiper.l_color : wiper.r_color;
-  if ((RGB888)color_from != (RGB888)wiper.color) {
+  if (!EqualRGB(color_from, wiper.color)) {
     result.r = blend_value(color_from.r, wiper.color.r, color_pgrs);
     result.g = blend_value(color_from.g, wiper.color.g, color_pgrs);
     result.b = blend_value(color_from.b, wiper.color.b, color_pgrs);

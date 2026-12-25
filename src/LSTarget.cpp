@@ -121,44 +121,38 @@ std::unique_ptr<Frame> WiperTarget::RenderFrame(uint32_t time_passed, Progressio
 }
 
 WiperTarget::Config WiperTarget::DotWipeConfig(float width, RGB888 color, Direction dir) {
-  return {
-      {
-          .color = RGBA8BPixel::SOLID(color),
-          .l_color = RGBA8BPixel::TRANSPARENT(),
-          .r_color = RGBA8BPixel::TRANSPARENT(),
-          .width = width,
-      },
-      .blade_gen = pgrs_map_gaussian,
-      .dir = dir,
-  };
+  WiperTarget::Config cfg{};
+  cfg.color = RGBA8BPixel::SOLID(color);
+  cfg.l_color = RGBA8BPixel::TRANSPARENT();
+  cfg.r_color = RGBA8BPixel::TRANSPARENT();
+  cfg.width = width;
+  cfg.blade_gen = pgrs_map_gaussian;
+  cfg.dir = dir;
+  return cfg;
 }
 
 WiperTarget::Config WiperTarget::SpotWipeConfig(float width, RGB888 color, Direction dir) {
-  return {
-      {
-          .color = RGBA8BPixel::SOLID(color),
-          .l_color = RGBA8BPixel::TRANSPARENT(color),
-          .r_color = RGBA8BPixel::TRANSPARENT(color),
-          .width = width,
-      },
-      .blade_gen = pgrs_map_exponential,
-      .dir = dir,
-  };
+  WiperTarget::Config cfg{};
+  cfg.color = RGBA8BPixel::SOLID(color);
+  cfg.l_color = RGBA8BPixel::TRANSPARENT(color);
+  cfg.r_color = RGBA8BPixel::TRANSPARENT(color);
+  cfg.width = width;
+  cfg.blade_gen = pgrs_map_exponential;
+  cfg.dir = dir;
+  return cfg;
 }
 
 WiperTarget::Config WiperTarget::ColorWipeConfig(float width, RGB888 color, Direction dir) {
-  return {
-      {
-          .color = RGBA8BPixel(color, /*alpha=*/0x7F),
-          .l_color = (dir == Direction::LeftToRight) ? RGBA8BPixel::SOLID(color)
-                                                     : RGBA8BPixel::TRANSPARENT(color),
-          .r_color = (dir == Direction::LeftToRight) ? RGBA8BPixel::TRANSPARENT(color)
-                                                     : RGBA8BPixel::SOLID(color),
-          .width = width,
-      },
-      .blade_gen = pgrs_map_sigmoid,
-      .dir = dir,
-  };
+  WiperTarget::Config cfg{};
+  cfg.color = RGBA8BPixel(color, /*alpha=*/0x7F);
+  cfg.l_color = (dir == Direction::LeftToRight) ? RGBA8BPixel::SOLID(color)
+                                                : RGBA8BPixel::TRANSPARENT(color);
+  cfg.r_color = (dir == Direction::LeftToRight) ? RGBA8BPixel::TRANSPARENT(color)
+                                                : RGBA8BPixel::SOLID(color);
+  cfg.width = width;
+  cfg.blade_gen = pgrs_map_sigmoid;
+  cfg.dir = dir;
+  return cfg;
 }
 
 //------------------------------------
@@ -188,7 +182,7 @@ std::unique_ptr<Frame> RGBColorWheelTarget::RenderInit(std::unique_ptr<Frame> ba
   }
   // Not a continuation from a previous color wheel.
   intensity_from_ = config_.intensity;
-  return std::move(base_frame);
+  return base_frame;
 }
 
 std::unique_ptr<Frame> RGBColorWheelTarget::RenderFrame(uint32_t time_passed, ProgressionType pgrs) {
@@ -227,7 +221,7 @@ std::unique_ptr<Frame> HSVColorWheelTarget::RenderInit(std::unique_ptr<Frame> ba
   }
   // Not a continuation from a previous color wheel.
   intensity_from_ = config_.intensity;
-  return std::move(base_frame);
+  return base_frame;
 }
 
 std::unique_ptr<Frame> HSVColorWheelTarget::RenderFrame(uint32_t time_passed, ProgressionType pgrs) {

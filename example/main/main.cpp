@@ -1,3 +1,5 @@
+#include <cinttypes>
+
 #include "esp_err.h"
 #include "esp_log.h"
 #include "esp_system.h"
@@ -38,17 +40,17 @@ inline constexpr UBaseType_t RENDER_TASK_PRIORITY = 10;
 
 void _lightshow_driver_stats() {
   IOStats stats = DriverStats();
-  uint32_t duration_ms = std::max(1U, (uint32_t)(esp_timer_get_time() - stats.start_time) / 1000);
+  uint32_t duration_ms = std::max<uint32_t>(1, (esp_timer_get_time() - stats.start_time) / 1000);
   uint16_t fps10x = stats.frames_rendered * 100 / (duration_ms / 100);
-  ESP_LOGI(TAG, "Rendered %d frames in %d ms (%d.%d fps)", stats.frames_rendered, duration_ms,
-           fps10x / 10, fps10x % 10);
-  ESP_LOGI(TAG, "Underflow occurred in %d frames, and there were %d near-misses",
+  ESP_LOGI(TAG, "Rendered %" PRIu32 " frames in %" PRIu32 " ms (%u.%u fps)", stats.frames_rendered,
+           duration_ms, fps10x / 10, fps10x % 10);
+  ESP_LOGI(TAG, "Underflow occurred in %" PRIu32 " frames, and there were %" PRIu32 " near-misses",
            stats.underflow_actual, stats.underflow_near_miss);
   uint16_t idle_pml = stats.idle_wait / duration_ms;
-  ESP_LOGI(TAG, "Driver idle waited %d ms (%d.%d%%) and busy waited %d ms", stats.idle_wait / 1000,
-           idle_pml / 10, idle_pml % 10, stats.busy_wait / 1000);
+  ESP_LOGI(TAG, "Driver idle waited %" PRIu32 " ms (%u.%u%%) and busy waited %" PRIu32 " ms",
+           stats.idle_wait / 1000, idle_pml / 10, idle_pml % 10, stats.busy_wait / 1000);
 #if ISR_DEVELOPMENT
-  ESP_LOGI(TAG, "ISR data serving latency (us): [%d, %d]",
+  ESP_LOGI(TAG, "ISR data serving latency (us): [%" PRIu32 ", %" PRIu32 "]",
            stats.isr_process_latency_low / g_esp_ticks_per_us,
            stats.isr_process_latency_high / g_esp_ticks_per_us);
 #endif
@@ -61,7 +63,7 @@ void _lightshow_wait_for_finish(const Renderer& renderer, int& target_idx) {
     ESP_LOGI(TAG, "Target #%d was reached", ++target_idx);
   }
   _lightshow_driver_stats();
-  ESP_LOGI(TAG, "=> Heap: %d; Stack: %d", esp_get_free_heap_size(),
+  ESP_LOGI(TAG, "=> Heap: %" PRIu32 "; Stack: %u", esp_get_free_heap_size(),
            uxTaskGetStackHighWaterMark(NULL));
   ESP_LOGI(TAG, "----------------------------------------------------------------");
 }
@@ -90,12 +92,12 @@ esp_err_t _lightshow() {
   ESP_RETURN_ON_ERROR(
       renderer->EnqueueOrError(UniformColorTarget::Create(1000, {0x00, 0x02, 0x01})));
 
-  ESP_LOGI(TAG, "=> Heap: %d; Stack: %d", esp_get_free_heap_size(),
+  ESP_LOGI(TAG, "=> Heap: %" PRIu32 "; Stack: %u", esp_get_free_heap_size(),
            uxTaskGetStackHighWaterMark(NULL));
   ESP_LOGI(TAG, "Setting up LightShow driver...");
   // The jitter buffer is allocated in this API
   ESP_RETURN_ON_ERROR(DriverSetup(CONFIG_WS2812, renderer.get()));
-  ESP_LOGI(TAG, "=> Heap: %d; Stack: %d", esp_get_free_heap_size(),
+  ESP_LOGI(TAG, "=> Heap: %" PRIu32 "; Stack: %u", esp_get_free_heap_size(),
            uxTaskGetStackHighWaterMark(NULL));
 
   ESP_LOGI(TAG, "Starting LightShow driver...");
@@ -111,7 +113,7 @@ esp_err_t _lightshow() {
                                   underflow_debug_counters.data()
 #endif
                                       ));
-  ESP_LOGI(TAG, "=> Heap: %d; Stack: %d", esp_get_free_heap_size(),
+  ESP_LOGI(TAG, "=> Heap: %" PRIu32 "; Stack: %u", esp_get_free_heap_size(),
            uxTaskGetStackHighWaterMark(NULL));
 
   // Transition will immediately start and proceed asynchronously
@@ -236,15 +238,13 @@ esp_err_t _lightshow() {
   ESP_RETURN_ON_ERROR(
       renderer->EnqueueOrError(UniformColorTarget::Create(800, {0x00, 0x02, 0x01})));
   ESP_RETURN_ON_ERROR(renderer->EnqueueOrError(RGBColorWheelTarget::Create(
-      2000, {{.width = 60}, .wheel_from = 0, .wheel_to = PGRS(0.2), .intensity = PGRS(0.8)})));
+      2000, {{.width = 60}, 0, PGRS(0.2), PGRS(0.8)})));
   ESP_RETURN_ON_ERROR(renderer->EnqueueOrError(RGBColorWheelTarget::Create(
-      8000,
-      {{.width = 60}, .wheel_from = PGRS(0.2), .wheel_to = PGRS(1), .intensity = PGRS(0.5)})));
+      8000, {{.width = 60}, PGRS(0.2), PGRS(1), PGRS(0.5)})));
   ESP_RETURN_ON_ERROR(renderer->EnqueueOrError(RGBColorWheelTarget::Create(
-      5000, {{.width = 60}, .wheel_from = PGRS(0), .wheel_to = PGRS(1), .intensity = PGRS(0.5)})));
+      5000, {{.width = 60}, PGRS(0), PGRS(1), PGRS(0.5)})));
   ESP_RETURN_ON_ERROR(renderer->EnqueueOrError(RGBColorWheelTarget::Create(
-      2000,
-      {{.width = 60}, .wheel_from = PGRS(0), .wheel_to = PGRS(0.2), .intensity = PGRS(0.1)})));
+      2000, {{.width = 60}, PGRS(0), PGRS(0.2), PGRS(0.1)})));
   // Wait for completion
   _lightshow_wait_for_finish(*renderer, target_idx);
 
@@ -268,15 +268,13 @@ esp_err_t _lightshow() {
   ESP_RETURN_ON_ERROR(
       renderer->EnqueueOrError(UniformColorTarget::Create(800, {0x00, 0x02, 0x01})));
   ESP_RETURN_ON_ERROR(renderer->EnqueueOrError(HSVColorWheelTarget::Create(
-      2000, {{.width = 60}, .wheel_from = 0, .wheel_to = PGRS(0.2), .intensity = PGRS(0.8)})));
+      2000, {{.width = 60}, 0, PGRS(0.2), PGRS(0.8)})));
   ESP_RETURN_ON_ERROR(renderer->EnqueueOrError(HSVColorWheelTarget::Create(
-      8000,
-      {{.width = 60}, .wheel_from = PGRS(0.2), .wheel_to = PGRS(1), .intensity = PGRS(0.5)})));
+      8000, {{.width = 60}, PGRS(0.2), PGRS(1), PGRS(0.5)})));
   ESP_RETURN_ON_ERROR(renderer->EnqueueOrError(HSVColorWheelTarget::Create(
-      5000, {{.width = 60}, .wheel_from = PGRS(0), .wheel_to = PGRS(1), .intensity = PGRS(0.5)})));
+      5000, {{.width = 60}, PGRS(0), PGRS(1), PGRS(0.5)})));
   ESP_RETURN_ON_ERROR(renderer->EnqueueOrError(HSVColorWheelTarget::Create(
-      2000,
-      {{.width = 60}, .wheel_from = PGRS(0), .wheel_to = PGRS(0.2), .intensity = PGRS(0.1)})));
+      2000, {{.width = 60}, PGRS(0), PGRS(0.2), PGRS(0.1)})));
 
   // Wait for completion
   _lightshow_wait_for_finish(*renderer, target_idx);
@@ -293,13 +291,13 @@ esp_err_t _lightshow() {
   // Does not release jitter buffer, so `DriverStart()` can be called again.
   ESP_RETURN_ON_ERROR(DriverStop());
 
-  ESP_LOGI(TAG, "=> Heap: %d; Stack: %d", esp_get_free_heap_size(),
+  ESP_LOGI(TAG, "=> Heap: %" PRIu32 "; Stack: %u", esp_get_free_heap_size(),
            uxTaskGetStackHighWaterMark(NULL));
   ESP_LOGI(TAG, "Shutdown LightShow driver...");
   // Expect return error code
   DriverSetup(CONFIG_WS2812, nullptr);
 
-  ESP_LOGI(TAG, "=> Heap: %d; Stack: %d", esp_get_free_heap_size(),
+  ESP_LOGI(TAG, "=> Heap: %" PRIu32 "; Stack: %u", esp_get_free_heap_size(),
            uxTaskGetStackHighWaterMark(NULL));
 
 #if ISR_DEVELOPMENT

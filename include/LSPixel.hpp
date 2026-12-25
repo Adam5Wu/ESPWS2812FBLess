@@ -2,6 +2,8 @@
 #ifndef ZWLIGHTSHOW_PIXEL
 #define ZWLIGHTSHOW_PIXEL
 
+#include <bit>
+#include <concepts>
 #include <cstdint>
 #include <cmath>
 #include <algorithm>
@@ -74,9 +76,7 @@ struct RGB8BPixel {
     }                                                               \
   };                                                                \
   inline bool operator==(const name& lhs, const name& rhs) {        \
-    /* Optimized for little endian */                               \
-    return (*reinterpret_cast<const uint32_t*>(&lhs) & 0xFFFFFF) == \
-           (*reinterpret_cast<const uint32_t*>(&rhs) & 0xFFFFFF);   \
+    return lhs.c1 == rhs.c1 && lhs.c2 == rhs.c2 && lhs.c3 == rhs.c3; \
   }                                                                 \
   inline bool operator!=(const name& lhs, const name& rhs) { return !(lhs == rhs); }
 
@@ -153,8 +153,7 @@ union RGBA8888 {
   operator RGB888&() { return *reinterpret_cast<RGB888*>(this); }
   operator const RGB888&() const { return *reinterpret_cast<const RGB888*>(this); }
   RGBA8888& operator=(const RGB888& in) {
-    // Optimized for little endian
-    return (abgr = *reinterpret_cast<const uint32_t*>(&in) & 0xFFFFFF), *this;
+    return r = in.r, g = in.g, b = in.b, a = 0, *this;
   }
 };
 
@@ -455,6 +454,41 @@ inline std::string to_string(const HSVPixel in) {
            s_1000x % 10, v_1000x / 10, v_1000x % 10);
   return ret;
 }
+
+// Any 8-bit RGB pixel type exposing `.r`, `.g`, `.b` channels.
+template <typename T>
+concept HasRGB8B = requires(const T& p) {
+  { p.r } -> std::same_as<const uint8_t&>;
+  { p.g } -> std::same_as<const uint8_t&>;
+  { p.b } -> std::same_as<const uint8_t&>;
+};
+
+// 4-byte aligned little-endian pixel type storing [r, g, b, a] in a uint32_t (`abgr`).
+template <typename T>
+concept FastRGB8B4B = HasRGB8B<T> && sizeof(T) == sizeof(RGBA8BFlatType) &&
+                      alignof(T) >= alignof(RGBA8BFlatType) &&
+                      requires(const T& p) {
+                        { p.abgr } -> std::same_as<const RGBA8BFlatType&>;
+                      };
+
+// Compares the RGB channels of two 8-bit RGB pixel types, ignoring any alpha channel.
+// Uses a single 32-bit word comparison when both operands are 4-byte aligned [r, g, b, a]
+// types (RGBA8888, RGBA8BPixel), and falls back to byte-wise comparison otherwise.
+template <HasRGB8B A, HasRGB8B B>
+inline constexpr bool EqualRGB(const A& lhs, const B& rhs) {
+  if constexpr (FastRGB8B4B<A> && FastRGB8B4B<B> &&
+                std::endian::native == std::endian::little) {
+    if !consteval {
+      return ((lhs.abgr ^ rhs.abgr) & 0x00FFFFFFu) == 0;
+    }
+  }
+  return lhs.r == rhs.r && lhs.g == rhs.g && lhs.b == rhs.b;
+}
+
+static_assert(FastRGB8B4B<RGBA8888> && FastRGB8B4B<RGBA8BPixel>);
+static_assert(HasRGB8B<RGB888> && HasRGB8B<RGB8BPixel>);
+static_assert(!FastRGB8B4B<RGB888> && !FastRGB8B4B<RGB8BPixel>);
+static_assert(!HasRGB8B<RGB8BBlendPixel> && !HasRGB8B<RGB10BBlendPixel> && !HasRGB8B<HSVPixel>);
 
 }  // namespace zw::esp8266::lightshow
 
