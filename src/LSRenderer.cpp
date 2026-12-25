@@ -201,14 +201,14 @@ Frame* Renderer::RenderFrame() {
           // If we started too late, add missed frame time to overshoot,
           // which will be smoothly caught up later.
           overshoot_us_ += whole_frame_time - frame_interval_us_;
-          ESP_LOGD(TAG, "Current overshoot: %d us", overshoot_us_);
+          ESP_LOGD(TAG, "Current overshoot: %lu us", (unsigned long)overshoot_us_);
           xEventGroupClearBits(events_, ~RENDERER_START_TARGET);
           xEventGroupSetBits(events_, RENDERER_START_TARGET);
         }
         if (overshoot_us_) {
           // Catch up with the overshoots from previous targets.
           // Speed up each frame's progress by 1ms should be unnoticeable.
-          uint32_t catchup_us = std::min(overshoot_us_, 1000U);
+          uint32_t catchup_us = std::min<uint32_t>(overshoot_us_, 1000U);
           target_base_time_ -= catchup_us;
           overshoot_us_ -= catchup_us;
         }

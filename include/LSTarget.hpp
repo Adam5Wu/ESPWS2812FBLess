@@ -51,7 +51,7 @@ class Target {
   // - If the target will provide its own custom transition from the `base_frame`,
   //   it should take the ownership of the `base_frame` and return nullptr.
   virtual std::unique_ptr<Frame> RenderInit(std::unique_ptr<Frame> base_frame) {
-    return std::move(base_frame);
+    return base_frame;
   }
 
   // Render a frame of the light-show with the given progression.

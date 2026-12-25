@@ -92,7 +92,8 @@ void IRAM_ATTR _return_pixel_block_from_isr() {
   BlockIdxType write_block = pixel_buffer_.write_block;
 
   if (write_block < 0) {
-    pixel_buffer_.write_block = write_block = return_block;
+    write_block = return_block;
+    pixel_buffer_.write_block = return_block;
     BaseType_t context_switch = pdFALSE;
     xEventGroupSetBitsFromISR(pixel_buffer_.events, PIXEL_BLOCK_READY_FOR_WRITE, &context_switch);
     if (context_switch) portYIELD_FROM_ISR();
@@ -142,7 +143,7 @@ IOStats stats_;
 // This driver uses TIMER_CLKDIV_16.
 inline constexpr uint8_t FRC_TICK_PER_US = (TIMER_BASE_CLK >> 4) / 1000000;
 
-void _hw_timer_rearm(uint32_t usec) {
+void IRAM_ATTR _hw_timer_rearm(uint32_t usec) {
   // First filter out excessive values (to avoid overflowing next step)
   assert(usec <= FRC1_COUNTER_LIMIT);
   // We don't check the lower bound because the interrupt will trigger
@@ -202,8 +203,8 @@ void IRAM_ATTR _unified_intr_handler(void* param) {
     } break;
 
     case ISRCaller::UART: {
-      uart1.int_ena.val &= ~UART_TXFIFO_EMPTY_INT_ENA_M;
-      uart1.int_clr.val |= UART_TXFIFO_EMPTY_INT_CLR_M;
+      uart1.int_ena.val = uart1.int_ena.val & ~UART_TXFIFO_EMPTY_INT_ENA_M;
+      uart1.int_clr.val = uart1.int_clr.val | UART_TXFIFO_EMPTY_INT_CLR_M;
       // Extra safety that seems to be not needed
       // soc_clear_int_mask(1 << ETS_UART_INUM);  // Clear pending interrupt
     } break;
@@ -461,20 +462,20 @@ receive_data:
   portENTER_CRITICAL();
   // Extra safety that seems to be not needed
   // uart1.int_clr.val |= UART_TXFIFO_EMPTY_INT_CLR_M;
-  uart1.int_ena.val |= UART_TXFIFO_EMPTY_INT_ENA_M;
+  uart1.int_ena.val = uart1.int_ena.val | UART_TXFIFO_EMPTY_INT_ENA_M;
   portEXIT_CRITICAL();
 }
 
 void _uart_intr_init() {
   portENTER_CRITICAL();
   // Disable and clear all UART1 interrupts
-  uart1.int_ena.val &= ~UART_INTR_MASK;
-  uart1.int_clr.val |= UART_INTR_MASK;
+  uart1.int_ena.val = uart1.int_ena.val & ~UART_INTR_MASK;
+  uart1.int_clr.val = uart1.int_clr.val | UART_INTR_MASK;
 
   // Disable and clear UART0 interrupts as well
   // Both share the same ISR and we don't want interferences
-  uart0.int_ena.val &= ~UART_INTR_MASK;
-  uart0.int_clr.val |= UART_INTR_MASK;
+  uart0.int_ena.val = uart0.int_ena.val & ~UART_INTR_MASK;
+  uart0.int_clr.val = uart0.int_clr.val | UART_INTR_MASK;
 
   // Configure and enable TX FIFO empty interrupt
   uart1.conf1.txfifo_empty_thrhd = UART_TX_FIFO_THRESHOLD;
@@ -491,8 +492,8 @@ void _uart_intr_init() {
 void _uart_intr_finit() {
   portENTER_CRITICAL();
   // Disable and clear all UART1 interrupts
-  uart1.int_ena.val &= ~UART_INTR_MASK;
-  uart1.int_clr.val |= UART_INTR_MASK;
+  uart1.int_ena.val = uart1.int_ena.val & ~UART_INTR_MASK;
+  uart1.int_clr.val = uart1.int_clr.val | UART_INTR_MASK;
 
   // Detach the UART ISR
   _xt_isr_mask(1 << ETS_UART_INUM);
@@ -553,7 +554,10 @@ void _render_engine(void* param) {
             BlockIdxType next_block = (ready_block + 1) % pixel_buffer_.block_count;
             portENTER_CRITICAL();
             BlockIdxType read_block = pixel_buffer_.read_block;
-            if (read_block < 0) pixel_buffer_.read_block = read_block = ready_block;
+            if (read_block < 0) {
+              read_block = ready_block;
+              pixel_buffer_.read_block = ready_block;
+            }
             pixel_buffer_.write_block = (next_block == read_block) ? -1 : next_block;
             portEXIT_CRITICAL();
             cur_block = nullptr;
@@ -654,7 +658,7 @@ esp_err_t DriverSetup(const IOConfig& config, Renderer* renderer) {
 
   uint32_t frame_uart_bits = sizeof(UARTPixel) * 8 * pixels;
   if (config.baud_rate < kMinBaudRate || config.baud_rate > kMaxBaudRate) {
-    ESP_LOGE(TAG, "Invalid baud rate of %d", config.baud_rate);
+    ESP_LOGE(TAG, "Invalid baud rate of %lu", (unsigned long)config.baud_rate);
     return ESP_ERR_INVALID_ARG;
   }
   uint32_t frame_data_time_us = (uint64_t)frame_uart_bits * 10000 / (config.baud_rate / 100);
@@ -662,7 +666,7 @@ esp_err_t DriverSetup(const IOConfig& config, Renderer* renderer) {
 
   // Rough estimation of FPS.
   uint32_t est_fps = 1000000 / frame_time_us;
-  ESP_LOGI(TAG, "LightShow frame %d pixels, max FPS ~= %d", pixels, est_fps);
+  ESP_LOGI(TAG, "LightShow frame %d pixels, max FPS ~= %lu", pixels, (unsigned long)est_fps);
   if (target_frame_us < frame_time_us) {
     ESP_LOGW(TAG, "Renderer has an infeasible target FPS");
   }
@@ -691,7 +695,7 @@ esp_err_t DriverSetup(const IOConfig& config, Renderer* renderer) {
     ESP_LOGE(TAG, "Too many pixel buffer blocks (%d)", pixel_buffer_.block_count);
     return ESP_ERR_INVALID_STATE;
   }
-  ESP_LOGI(TAG, "LightShow jitter budget %d us (%d*%d pixels, %d bytes)", config.jitter_budget_us,
+  ESP_LOGI(TAG, "LightShow jitter budget %d us (%d*%d pixels, %zu bytes)", config.jitter_budget_us,
            pixel_buffer_.block_count, PIXEL_BLOCK_SIZE,
            pixel_buffer_.block_count * sizeof(PixelBlockType));
   pixel_buffer_.data = (PixelBlockType*)malloc(pixel_buffer_.block_count * sizeof(PixelBlockType));
@@ -761,7 +765,7 @@ esp_err_t DriverStart(uint16_t task_stack, UBaseType_t task_priority
 
     size_t discard_size;
     void* discard_data = xRingbufferReceive(ringbuf_, &discard_size, 0);
-    ESP_LOGD(TAG, "Discarding %d bytes from ring buffer", discard_size);
+    ESP_LOGD(TAG, "Discarding %zu bytes from ring buffer", discard_size);
     vRingbufferReturnItem(ringbuf_, discard_data);
   }
 

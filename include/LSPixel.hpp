@@ -74,9 +74,7 @@ struct RGB8BPixel {
     }                                                               \
   };                                                                \
   inline bool operator==(const name& lhs, const name& rhs) {        \
-    /* Optimized for little endian */                               \
-    return (*reinterpret_cast<const uint32_t*>(&lhs) & 0xFFFFFF) == \
-           (*reinterpret_cast<const uint32_t*>(&rhs) & 0xFFFFFF);   \
+    return lhs.c1 == rhs.c1 && lhs.c2 == rhs.c2 && lhs.c3 == rhs.c3; \
   }                                                                 \
   inline bool operator!=(const name& lhs, const name& rhs) { return !(lhs == rhs); }
 
@@ -153,8 +151,7 @@ union RGBA8888 {
   operator RGB888&() { return *reinterpret_cast<RGB888*>(this); }
   operator const RGB888&() const { return *reinterpret_cast<const RGB888*>(this); }
   RGBA8888& operator=(const RGB888& in) {
-    // Optimized for little endian
-    return (abgr = *reinterpret_cast<const uint32_t*>(&in) & 0xFFFFFF), *this;
+    return r = in.r, g = in.g, b = in.b, a = 0, *this;
   }
 };
 
