@@ -1,5 +1,7 @@
 #include "LSDriver.hpp"
 
+#include <cinttypes>
+
 #include "esp8266/rom_functions.h"
 #include "esp_log.h"
 #include "esp_system.h"
@@ -658,7 +660,7 @@ esp_err_t DriverSetup(const IOConfig& config, Renderer* renderer) {
 
   uint32_t frame_uart_bits = sizeof(UARTPixel) * 8 * pixels;
   if (config.baud_rate < kMinBaudRate || config.baud_rate > kMaxBaudRate) {
-    ESP_LOGE(TAG, "Invalid baud rate of %lu", (unsigned long)config.baud_rate);
+    ESP_LOGE(TAG, "Invalid baud rate of %" PRIu32, config.baud_rate);
     return ESP_ERR_INVALID_ARG;
   }
   uint32_t frame_data_time_us = (uint64_t)frame_uart_bits * 10000 / (config.baud_rate / 100);
@@ -666,7 +668,7 @@ esp_err_t DriverSetup(const IOConfig& config, Renderer* renderer) {
 
   // Rough estimation of FPS.
   uint32_t est_fps = 1000000 / frame_time_us;
-  ESP_LOGI(TAG, "LightShow frame %d pixels, max FPS ~= %lu", pixels, (unsigned long)est_fps);
+  ESP_LOGI(TAG, "LightShow frame %d pixels, max FPS ~= %" PRIu32, pixels, est_fps);
   if (target_frame_us < frame_time_us) {
     ESP_LOGW(TAG, "Renderer has an infeasible target FPS");
   }
